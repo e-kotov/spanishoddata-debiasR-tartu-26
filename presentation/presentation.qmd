@@ -20,9 +20,9 @@ format:
     pdf-separate-fragments: true
 ---
 
-## Revised 19 December 2026
+## Correction (19 December 2026)
 
-All results were recomputed with per-day scoring against the one-day Census benchmark, MITMA residences matched at municipality level, and the selection rate calibrated on municipality totals with MITMA ÷ Census residents as penetration. The figures shown in June 2026 were invalid.
+At the June 2026 workshop we made a scoring mistake: the adjustment methods were compared with the Census using a week of MITMA trips instead of one day. This version corrects that, together with two smaller matching issues. The coverage-bias results are essentially unchanged; what changes is which adjustment works best: the selection rate, not inverse penetration.
 
 ## Data and Methods {vertical-align="center"}
 

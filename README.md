@@ -77,15 +77,16 @@ residents / Census residents, which does not use the commuter benchmark
 The analyzed period is Monday, March 6, 2023 through Sunday, March 12, 2023.
 Downloaded source data and the `targets` object store are not committed.
 
-## Revised 19 December 2026
+## Correction (19 December 2026)
 
-The results shown in Tartu in June 2026 were invalid and have been recomputed:
-origin totals are now compared per day with the one-day Census benchmark (the
+At the June 2026 workshop in Tartu we made a scoring mistake; this version
+corrects it: origin totals are now compared per day with the one-day Census benchmark (the
 June figures summed seven days), the selection rate is calibrated on
 municipality totals, MITMA residences coded by district are matched to their
 municipality, the selection rate's penetration is MITMA residents / Census
 residents, and the slides use the figures the pipeline writes. The multilevel
-model is no longer part of the level comparison.
+model is no longer part of the level comparison. The coverage-bias results are
+essentially unchanged; only the ranking of the adjustment methods changes.
 
 ## License
 
