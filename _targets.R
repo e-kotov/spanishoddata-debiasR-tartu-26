@@ -67,9 +67,23 @@ day_dates <- data.frame(
   stringsAsFactors = FALSE
 )
 
-# New figures go beside the June 2026 ones, never over them
-fig_dir <- Sys.getenv("TARTU_FIG_DIR", unset = "figures/debiasR-670b063")
+fig_dir <- "figures"
 dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Penetration p_i used by the selection-rate adjustment (an open choice):
+#   "in_sample"  MPD outflow / Census commuters (daily_coverage_bias). It is derived
+#                from the validation benchmark itself, so the result is in-sample.
+#   "residents"  MITMA residents / Census residents (daily_pop_coverage), which does
+#                not use the commuter benchmark. Not run yet.
+# r_t is calibrated on the benchmark either way, so the "*" (in-sample) method
+# labels stay in both cases.
+selection_penetration <- "in_sample"
+selection_coverage <- switch(
+  selection_penetration,
+  in_sample = quote(daily_coverage_bias),
+  residents = quote(daily_pop_coverage),
+  stop("selection_penetration must be \"in_sample\" or \"residents\"")
+)
 
 # Define the targets
 list(
@@ -109,43 +123,42 @@ list(
       adjust_origin_flows_inverse_penetration(daily_mpd_subset, daily_pop_coverage)
     ),
 
-    # Selection rate, r_t calibrated on origin margins. Penetration p_i comes from
-    # daily_coverage_bias (MPD outflow / Census commuters), so the result is
-    # benchmark-informed and in-sample, not a coverage correction.
+    # Selection rate, r_t calibrated on origin margins; p_i set by selection_penetration
+    # above (default: benchmark-informed and in-sample, not a coverage correction).
     tar_target(
       daily_adj_selection_income,
       adjust_origin_flows_selection_rate(
-        daily_mpd_subset, daily_coverage_bias, target_covariates, "net_income_equiv", target_benchmark_clean
+        daily_mpd_subset, !!selection_coverage, target_covariates, "net_income_equiv", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_mean_age,
       adjust_origin_flows_selection_rate(
-        daily_mpd_subset, daily_coverage_bias, target_covariates, "mean_age", target_benchmark_clean
+        daily_mpd_subset, !!selection_coverage, target_covariates, "mean_age", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_pct_under18,
       adjust_origin_flows_selection_rate(
-        daily_mpd_subset, daily_coverage_bias, target_covariates, "pct_under18", target_benchmark_clean
+        daily_mpd_subset, !!selection_coverage, target_covariates, "pct_under18", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_pct_over65,
       adjust_origin_flows_selection_rate(
-        daily_mpd_subset, daily_coverage_bias, target_covariates, "pct_over65", target_benchmark_clean
+        daily_mpd_subset, !!selection_coverage, target_covariates, "pct_over65", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_pct_spanish,
       adjust_origin_flows_selection_rate(
-        daily_mpd_subset, daily_coverage_bias, target_covariates, "pct_spanish", target_benchmark_clean
+        daily_mpd_subset, !!selection_coverage, target_covariates, "pct_spanish", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_gini,
       adjust_origin_flows_selection_rate(
-        daily_mpd_subset, daily_coverage_bias, target_covariates, "gini", target_benchmark_clean
+        daily_mpd_subset, !!selection_coverage, target_covariates, "gini", target_benchmark_clean
       )
     ),
 
