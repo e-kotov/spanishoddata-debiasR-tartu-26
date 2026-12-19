@@ -150,6 +150,9 @@ measure_user_count_residuals <- function(merged_dataset_or_df) {
 #' commuter outflow, i.e. it is derived from the same benchmark the result is
 #' validated against. For I_i = 1 the weight reproduces the benchmark exactly.
 #' This is a benchmark-informed, in-sample calibration, not a coverage correction.
+#' With `coverage_df = daily_pop_coverage` (the pipeline default), p_i = MITMA
+#' residents / Census residents, which does not use the benchmark; r_t is still
+#' fitted to the benchmark.
 #'
 #' @param r_grid Candidate r values. Default: 4,001 log-spaced values from
 #'   min(p) / 10 to max(p) * 10. The fit stops if r* lies on a grid edge.

@@ -70,14 +70,14 @@ day_dates <- data.frame(
 fig_dir <- "figures"
 dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
-# Penetration p_i used by the selection-rate adjustment (an open choice):
+# Penetration p_i used by the selection-rate adjustment:
+#   "residents"  MITMA residents / Census residents (daily_pop_coverage), which does
+#                not use the commuter benchmark (default).
 #   "in_sample"  MPD outflow / Census commuters (daily_coverage_bias). It is derived
 #                from the validation benchmark itself, so the result is in-sample.
-#   "residents"  MITMA residents / Census residents (daily_pop_coverage), which does
-#                not use the commuter benchmark. Not run yet.
-# r_t is calibrated on the benchmark either way, so the "*" (in-sample) method
-# labels stay in both cases.
-selection_penetration <- "in_sample"
+# r_t is calibrated on the benchmark either way, so the "*" method labels (parameters
+# fitted to the benchmark they are scored on) stay in both cases.
+selection_penetration <- "residents"
 selection_coverage <- switch(
   selection_penetration,
   in_sample = quote(daily_coverage_bias),
@@ -124,7 +124,7 @@ list(
     ),
 
     # Selection rate, r_t calibrated on origin margins; p_i set by selection_penetration
-    # above (default: benchmark-informed and in-sample, not a coverage correction).
+    # above (default: MITMA residents / Census residents).
     tar_target(
       daily_adj_selection_income,
       adjust_origin_flows_selection_rate(
