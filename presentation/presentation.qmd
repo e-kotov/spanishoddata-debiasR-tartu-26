@@ -83,9 +83,9 @@ format:
 ![](../figures/population_coverage_march_2023.png){fig-align="center"}
 
 
-## MITMA vs. Census Residents by Area Population
+## MITMA vs. Census Residents by Population
 
-### Corrected 19 December 2026 · largest municipalities now included
+### Corrected 19 December 2026 · 422 more municipalities now included, up to Madrid
 
 ![](../figures/pop_vs_coverage_score_march_2023.png){fig-align="center"}
 
