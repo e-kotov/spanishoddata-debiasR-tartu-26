@@ -170,7 +170,7 @@ RMSE / MAE: raw 28,800 / 9,300; inverse penetration 22,600 / 7,700; selection ra
 
 ## Origin-Marginal Residuals
 
-### Within 5 % of the Census: raw 26 %, inverse penetration 32 %, selection rate 42–46 % of municipality-days
+### Within 5 % of the Census: raw 26 %, inverse penetration 32 %, selection rate 42–46 %
 
 ![](../figures/level3_residual_stacked_bar_march_2023.png){fig-align="center" height="500px"}
 
