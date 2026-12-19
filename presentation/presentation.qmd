@@ -19,7 +19,7 @@ format:
     pdf-separate-fragments: true
 ---
 
-## Corrections (19 December 2026) {.smaller}
+## Corrections (19 December 2026) {.smaller .scrollable}
 
 The results below were recomputed after errors in the June 2026 analysis were found.
 
