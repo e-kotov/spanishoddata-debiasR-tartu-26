@@ -96,13 +96,16 @@ plot_pop_vs_coverage_score <- function(pop_coverage_combined) {
   ggplot(pop_coverage_combined, aes(x = population, y = coverage_bias)) +
     geom_point(aes(color = day_type), alpha = 0.5) +
     geom_smooth(method = "loess", se = FALSE, color = "black", linewidth = 1.2) +
-    scale_x_log10(labels = scales::comma) +
+    scale_x_log10(
+      breaks = c(1e3, 1e4, 1e5, 1e6),
+      labels = scales::label_number(scale_cut = scales::cut_short_scale())
+    ) +
     facet_wrap(~day_type, ncol = 2) +
     theme_minimal(base_size = 24) +
     scale_color_manual(values = c("Weekday" = "#1F78B4", "Weekend" = "#E31A1C"), name = "Day Type") +
     labs(
-      title = "MITMA vs. Census residents by area population size",
-      subtitle = "MITMA residents are population-expanded estimates, not phone counts",
+      title = "MITMA vs. Census residents by population",
+      subtitle = "MITMA residents are population-expanded estimates",
       x = expression("Census population, " * P[i]),
       y = expression(b[i] == 1 - "MITMA / Census"),
       caption = "Data Source: MITMS overnight stays vs. ineAtlas"
@@ -113,6 +116,7 @@ plot_pop_vs_coverage_score <- function(pop_coverage_combined) {
       panel.grid.major = element_line(linewidth = 0.3, color = "gray92"),
       strip.background = element_blank(),
       strip.text = element_text(face = "bold", size = 20),
+      plot.title.position = "plot",
       plot.title = element_text(face = "bold", size = 32, vjust = 1, lineheight = 1.1),
       plot.subtitle = element_text(size = 22, color = "gray40", lineheight = 1.1),
       axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.5, size = 22, face = "bold", margin = margin(r = 15)),
