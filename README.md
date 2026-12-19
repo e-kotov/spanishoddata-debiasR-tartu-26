@@ -5,15 +5,19 @@ presentation for validating Spanish mobile-phone based mobility data against off
 census commuting and population benchmarks.
 
 The repository is a focused public extract. It intentionally excludes unrelated
-experiments, adjustment methods, covariates such as income, private history, and
-downloaded source data.
+experiments, private history, and downloaded source data.
+
+The slides are published at
+<https://www.ekotov.pro/spanishoddata-debiasR-tartu-26/>.
 
 ## Contents
 
 - `_targets.R`: analysis pipeline.
 - `R/`: helper functions used by the pipeline.
-- `figures/`: the three generated figures used by the presentation.
-- `presentation/`: Quarto RevealJS source, media, and rendered HTML.
+- `figures/`: figures (PNG) and result tables (CSV) written by the pipeline.
+- `presentation/`: Quarto RevealJS source and media. The rendered slides are
+  not committed; a GitHub Actions workflow renders them and publishes them to
+  GitHub Pages on every push to `main`.
 
 ## Reproduce the workflow
 
@@ -49,8 +53,8 @@ Render the presentation:
 quarto render presentation/presentation.qmd
 ```
 
-The committed figures and `presentation/presentation.html` allow the results to
-be viewed without downloading the source data or rerunning the workflow.
+The committed figures and the published slides allow the results to be viewed
+without downloading the source data or rerunning the workflow.
 
 ## Data and methods
 
@@ -58,11 +62,31 @@ The workflow downloads municipality-level mobility data through
 [`spanishoddata`](https://cran.r-project.org/package=spanishoddata), commuting
 benchmarks through [`ineapir`](https://cran.r-project.org/package=ineapir), and
 2022 municipal population through
-[`ineAtlas`](https://cran.r-project.org/package=ineAtlas). Bias measurements use
-[`debiasR`](https://github.com/de-bias/debiasR).
+[`ineAtlas`](https://cran.r-project.org/package=ineAtlas). Bias measurement and
+adjustment use [`debiasR`](https://github.com/de-bias/debiasR), locked in
+`renv.lock` to commit `1ca3f6b9`; `_targets.R` stops on any other version.
+
+Adjusted flows are aggregated to origin totals and compared, per day, with the
+Census commuter total of each municipality. This is an origin-margin fit, not
+an origin-destination fit. Methods marked `*` (raking ratio and selection rate)
+fit their parameters (raking factors, the selection rate r) to the same Census
+totals they are scored against. The selection rate's penetration is MITMA
+residents / Census residents, which does not use the commuter benchmark
+(`selection_penetration` in `_targets.R`).
 
 The analyzed period is Monday, March 6, 2023 through Sunday, March 12, 2023.
 Downloaded source data and the `targets` object store are not committed.
+
+## Correction (19 December 2026)
+
+At the June 2026 workshop in Tartu we made a scoring mistake; this version
+corrects it: origin totals are now compared per day with the one-day Census benchmark (the
+June figures summed seven days), the selection rate is calibrated on
+municipality totals, MITMA residences coded by district are matched to their
+municipality, the selection rate's penetration is MITMA residents / Census
+residents, and the slides use the figures the pipeline writes. The multilevel
+model is no longer part of the level comparison. The coverage-bias results are
+essentially unchanged; only the ranking of the adjustment methods changes.
 
 ## License
 

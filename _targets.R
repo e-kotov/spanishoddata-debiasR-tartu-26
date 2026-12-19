@@ -7,6 +7,12 @@ options(timeout = 600)
 # targets::tar_visnetwork()
 # targets::tar_make()
 
+# Results were produced with debiasR 1ca3f6b9, the version locked in renv.lock.
+debiasr_sha <- utils::packageDescription("debiasR")$RemoteSha
+if (!identical(debiasr_sha, "1ca3f6b9c17b66e820ec9d8e306c1a388ba12d64")) {
+  stop("This pipeline was checked with debiasR 1ca3f6b9 (see renv.lock); found ", debiasr_sha)
+}
+
 # Source all custom functions
 tar_source("R/")
 
@@ -17,7 +23,6 @@ tar_option_set(
     "ineAtlas",
     "ineapir",
     "debiasR",
-    "mapSpain",
     "dplyr",
     "dbplyr",
     "sf",
@@ -60,15 +65,29 @@ day_dates <- data.frame(
   stringsAsFactors = FALSE
 )
 
+fig_dir <- "figures"
+dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Penetration p_i used by the selection-rate adjustment:
+#   "residents"  MITMA residents / Census residents (daily_pop_coverage), which does
+#                not use the commuter benchmark (default).
+#   "in_sample"  MPD outflow / Census commuters (daily_coverage_bias). It is derived
+#                from the validation benchmark itself, so the result is in-sample.
+# r_t is calibrated on the benchmark either way, so the "*" method labels (parameters
+# fitted to the benchmark they are scored on) stay in both cases.
+selection_penetration <- "residents"
+selection_coverage <- switch(
+  selection_penetration,
+  in_sample = quote(daily_coverage_bias),
+  residents = quote(daily_pop_coverage),
+  stop("selection_penetration must be \"in_sample\" or \"residents\"")
+)
+
 # Define the targets
 list(
   tar_target(target_zones_raw, fetch_zones()),
   tar_target(target_benchmark_raw, fetch_benchmarks()),
   tar_target(target_benchmark_clean, clean_benchmarks(target_benchmark_raw, target_zones_raw)),
-  # Origin pseudo-OD (destination = origin) — required ONLY by adjust_selection_rate's
-  # API, which needs an OD benchmark even when calibrating on origin margins.
-  # NEVER validate OD-cell predictions against this; use validate_origin_margin().
-  tar_target(target_benchmark_origin_pseudo_od, make_origin_pseudo_od(target_benchmark_clean)),
   tar_target(target_census_population, fetch_census_population()),
   tar_target(target_covariates, fetch_covariates()),
   tar_target(target_distances, calculate_distances(target_zones_raw)),
@@ -84,7 +103,7 @@ list(
     # Subset to Benchmark Origins (required for bias adjustment models)
     tar_target(daily_mpd_subset, daily_mpd_clean |> dplyr::filter(origin %in% target_benchmark_clean$origin)),
     
-    # --- 1. COVERAGE-BIAS BRANCH (DAILY) ---
+    # --- 1. FLOW-TO-CENSUS RATIO BRANCH (DAILY; named "coverage" in debiasR) ---
     tar_target(daily_merged_dataset, merge_datasets(daily_mpd_subset, target_benchmark_clean)),
     tar_target(daily_coverage_bias, measure_coverage_bias(daily_merged_dataset)),
     tar_target(daily_user_count_residuals, measure_user_count_residuals(daily_merged_dataset)),
@@ -96,81 +115,67 @@ list(
       adjust_origin_flows_raking(daily_mpd_subset, target_benchmark_clean)
     ),
 
-    # Inverse penetration using residential population coverage at origins
+    # Inverse penetration using the MITMA/census resident ratio (population-expanded MITMA: a rescaling, not a coverage correction)
     tar_target(
       daily_adj_inverse_penetration,
       adjust_origin_flows_inverse_penetration(daily_mpd_subset, daily_pop_coverage)
     ),
 
-    # Selection rate (calibrated against origin marginals via pseudo-OD)
+    # Selection rate, r_t calibrated on origin margins; p_i set by selection_penetration
+    # above (default: MITMA residents / Census residents).
     tar_target(
       daily_adj_selection_income,
-      debiasR::adjust_selection_rate(
-        mpd_od_df = daily_mpd_subset,
-        coverage_df = daily_coverage_bias,
-        covariates_df = target_covariates,
-        covariate_col = "net_income_equiv",
-        benchmark_od_df = target_benchmark_origin_pseudo_od,
-        calibration_aggregate = "origin"
+      adjust_origin_flows_selection_rate(
+        daily_mpd_subset, !!selection_coverage, target_covariates, "net_income_equiv", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_mean_age,
-      debiasR::adjust_selection_rate(
-        mpd_od_df = daily_mpd_subset,
-        coverage_df = daily_coverage_bias,
-        covariates_df = target_covariates,
-        covariate_col = "mean_age",
-        benchmark_od_df = target_benchmark_origin_pseudo_od,
-        calibration_aggregate = "origin"
+      adjust_origin_flows_selection_rate(
+        daily_mpd_subset, !!selection_coverage, target_covariates, "mean_age", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_pct_under18,
-      debiasR::adjust_selection_rate(
-        mpd_od_df = daily_mpd_subset,
-        coverage_df = daily_coverage_bias,
-        covariates_df = target_covariates,
-        covariate_col = "pct_under18",
-        benchmark_od_df = target_benchmark_origin_pseudo_od,
-        calibration_aggregate = "origin"
+      adjust_origin_flows_selection_rate(
+        daily_mpd_subset, !!selection_coverage, target_covariates, "pct_under18", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_pct_over65,
-      debiasR::adjust_selection_rate(
-        mpd_od_df = daily_mpd_subset,
-        coverage_df = daily_coverage_bias,
-        covariates_df = target_covariates,
-        covariate_col = "pct_over65",
-        benchmark_od_df = target_benchmark_origin_pseudo_od,
-        calibration_aggregate = "origin"
+      adjust_origin_flows_selection_rate(
+        daily_mpd_subset, !!selection_coverage, target_covariates, "pct_over65", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_pct_spanish,
-      debiasR::adjust_selection_rate(
-        mpd_od_df = daily_mpd_subset,
-        coverage_df = daily_coverage_bias,
-        covariates_df = target_covariates,
-        covariate_col = "pct_spanish",
-        benchmark_od_df = target_benchmark_origin_pseudo_od,
-        calibration_aggregate = "origin"
+      adjust_origin_flows_selection_rate(
+        daily_mpd_subset, !!selection_coverage, target_covariates, "pct_spanish", target_benchmark_clean
       )
     ),
     tar_target(
       daily_adj_selection_gini,
-      debiasR::adjust_selection_rate(
-        mpd_od_df = daily_mpd_subset,
-        coverage_df = daily_coverage_bias,
-        covariates_df = target_covariates,
-        covariate_col = "gini",
-        benchmark_od_df = target_benchmark_origin_pseudo_od,
-        calibration_aggregate = "origin"
+      adjust_origin_flows_selection_rate(
+        daily_mpd_subset, !!selection_coverage, target_covariates, "gini", target_benchmark_clean
       )
     ),
 
-    # Multilevel model (frequentist engine of adjust_multilevel_bayes)
+    tar_target(
+      daily_selection_r,
+      selection_rate_summary(list(
+        net_income_equiv = daily_adj_selection_income,
+        mean_age = daily_adj_selection_mean_age,
+        pct_under18 = daily_adj_selection_pct_under18,
+        pct_over65 = daily_adj_selection_pct_over65,
+        pct_spanish = daily_adj_selection_pct_spanish,
+        gini = daily_adj_selection_gini
+      ))
+    ),
+
+    # Multilevel model (frequentist engine of adjust_multilevel_bayes). Diagnostic
+    # only: its counterfactual sets bias_e_origin (benchmark-derived here) to 0, far
+    # outside the observed range, so the level of flow_adj is an extrapolation.
+    # It is excluded from the level comparison; see daily_multilevel_bias.
     tar_target(
       daily_adj_multilevel_freq,
       debiasR::adjust_multilevel_bayes(
@@ -178,18 +183,23 @@ list(
         coverage_df = daily_coverage_bias,
         covariates_df = target_covariates,
         distance_df = target_distances,
+        mobility_formula = ~ net_income_equiv_o + mean_age_o + log_distance,
+        bias_formula = ~ bias_e_origin,
+        model_family = "poisson",
         model_engine = "frequentist",
-        formula = flow ~ net_income_equiv_o + mean_age_o + log_distance + bias_e_origin
+        random_intercept = "none",
+        prediction_scope = "observed"
       )
     ),
+    tar_target(daily_multilevel_bias, summarise_multilevel_bias(daily_adj_multilevel_freq)),
 
-    # --- 1B. COVERAGE-BIAS BRANCH (DAILY - WORK OR STUDY) ---
+    # --- 1B. FLOW-TO-CENSUS RATIO BRANCH (DAILY - WORK OR STUDY) ---
     tar_target(daily_mpd_raw_work, fetch_mpd(date_start, purposes = "work_or_study")),
     tar_target(daily_mpd_clean_work, clean_mpd(daily_mpd_raw_work)),
     tar_target(daily_merged_dataset_work, merge_datasets(daily_mpd_clean_work, target_benchmark_clean)),
     tar_target(daily_coverage_bias_work, measure_coverage_bias(daily_merged_dataset_work)),
 
-    # --- 1C. COVERAGE-BIAS BRANCH (DAILY - ALL ACTIVITIES) ---
+    # --- 1C. FLOW-TO-CENSUS RATIO BRANCH (DAILY - ALL ACTIVITIES) ---
     tar_target(daily_mpd_raw_all, fetch_mpd(date_start, purposes = c("work_or_study", "infrequent_activity", "frequent_activity"), group_activities = TRUE)),
     tar_target(daily_mpd_clean_all, clean_mpd(daily_mpd_raw_all)),
     tar_target(daily_merged_dataset_all, merge_datasets(daily_mpd_clean_all, target_benchmark_clean)),
@@ -198,7 +208,7 @@ list(
     # --- 2. ACTIVITY COMBO BRANCH ---
     tar_target(daily_activity_combo_coverage, measure_activity_combo_coverage(daily_mpd_raw_all, target_benchmark_clean)),
 
-    # --- 3. POPULATION COVERAGE BRANCH ---
+    # --- 3. MITMA VS. CENSUS RESIDENT RATIO BRANCH ---
     tar_target(daily_pop_raw, fetch_mitms_population(date_start)),
     tar_target(daily_pop_coverage, merge_population_coverage(daily_pop_raw, target_census_population))
   ),
@@ -307,10 +317,17 @@ list(
   ),
 
   tar_combine(
-    target_adj_multilevel_combined,
-    daily_analysis$daily_adj_multilevel_freq,
+    target_selection_r_combined,
+    daily_analysis$daily_selection_r,
     command = dplyr::bind_rows(!!!.x, .id = "day_source") |>
-      dplyr::mutate(day = gsub("daily_adj_multilevel_freq_", "", day_source))
+      dplyr::mutate(day = gsub("daily_selection_r_", "", day_source))
+  ),
+
+  tar_combine(
+    target_multilevel_bias_combined,
+    daily_analysis$daily_multilevel_bias,
+    command = dplyr::bind_rows(!!!.x, .id = "day_source") |>
+      dplyr::mutate(day = gsub("daily_multilevel_bias_", "", day_source))
   ),
   
   # Combine Raw MPD for comparison
@@ -322,10 +339,11 @@ list(
   ),
 
   # Method Comparison — origin-marginal validation
-  # Each method's adjusted OD flows are aggregated to origin margins, then
-  # validated against the origin-marginal benchmark (the only fit scope the
+  # Each method's adjusted OD flows are aggregated to origin margins per day, then
+  # validated against the one-day origin-marginal benchmark (the only fit scope the
   # marginal-origin benchmark supports). Reported Pearson/RMSE/MAE are
-  # origin-margin fit metrics, NOT OD-cell fit metrics.
+  # origin-margin fit metrics, NOT OD-cell fit metrics. Methods marked * are
+  # calibrated on this same benchmark (in-sample); raking matches it by construction.
   tar_target(
     target_method_comparison,
     {
@@ -339,50 +357,74 @@ list(
         drop_data(validate_origin_margin(
           target_adj_raking_combined,
           target_benchmark_clean,
-          "Raking Ratio"
+          "Raking Ratio*"
         )),
         drop_data(validate_origin_margin(
           target_adj_inv_pen_combined,
           target_benchmark_clean,
-          "Inverse Pen."
+          "Inverse Pen. (pop. ratio)"
         )),
         drop_data(validate_origin_margin(
           target_adj_selection_income_combined,
           target_benchmark_clean,
-          "Sel. Rate (Net Income)"
+          "Sel. Rate (Net Income)*"
         )),
         drop_data(validate_origin_margin(
           target_adj_selection_mean_age_combined,
           target_benchmark_clean,
-          "Sel. Rate (Mean Age)"
+          "Sel. Rate (Mean Age)*"
         )),
         drop_data(validate_origin_margin(
           target_adj_selection_pct_under18_combined,
           target_benchmark_clean,
-          "Sel. Rate (% <18)"
+          "Sel. Rate (% <18)*"
         )),
         drop_data(validate_origin_margin(
           target_adj_selection_pct_over65_combined,
           target_benchmark_clean,
-          "Sel. Rate (% >65)"
+          "Sel. Rate (% >65)*"
         )),
         drop_data(validate_origin_margin(
           target_adj_selection_pct_spanish_combined,
           target_benchmark_clean,
-          "Sel. Rate (% Native)"
+          "Sel. Rate (% Native)*"
         )),
         drop_data(validate_origin_margin(
           target_adj_selection_gini_combined,
           target_benchmark_clean,
-          "Sel. Rate (Gini)"
-        )),
-        drop_data(validate_origin_margin(
-          target_adj_multilevel_combined,
-          target_benchmark_clean,
-          "Multilevel"
+          "Sel. Rate (Gini)*"
         ))
       )
     }
+  ),
+
+  # Numeric outputs (the June 2026 run kept only figures)
+  tar_target(
+    target_method_comparison_csv,
+    {
+      path <- file.path(fig_dir, "adjustment_method_comparison_march_2023.csv")
+      readr::write_csv(target_method_comparison, path)
+      path
+    },
+    format = "file"
+  ),
+  tar_target(
+    target_selection_r_csv,
+    {
+      path <- file.path(fig_dir, "selection_rate_r_march_2023.csv")
+      readr::write_csv(target_selection_r_combined, path)
+      path
+    },
+    format = "file"
+  ),
+  tar_target(
+    target_multilevel_bias_csv,
+    {
+      path <- file.path(fig_dir, "multilevel_bias_coefficient_march_2023.csv")
+      readr::write_csv(target_multilevel_bias_combined, path)
+      path
+    },
+    format = "file"
   ),
 
   # Generate Plots
@@ -414,7 +456,6 @@ list(
       target_adj_selection_pct_over65_combined,
       target_adj_selection_pct_spanish_combined,
       target_adj_selection_gini_combined,
-      target_adj_multilevel_combined, 
       target_benchmark_clean
     )
   ),
@@ -466,7 +507,8 @@ list(
     plot_pop_vs_coverage_score(target_pop_coverage_combined)
   ),
 
-  # Maps of population-coverage-bias outliers (|peak b_i| > 0.3) — disabled
+  # Maps of population-coverage-bias outliers (|peak b_i| > 0.3) — disabled; they need
+  # mapSpain, which is not in renv.lock
   # tar_target(
   #   target_outlier_map_weekday_plot,
   #   plot_outlier_map(target_pop_coverage_combined, target_zones_raw, day_type = "Weekday")
@@ -478,7 +520,7 @@ list(
   # tar_target(
   #   target_outlier_map_weekday_png,
   #   {
-  #     path <- "figures/outlier_map_weekday.png"
+  #     path <- file.path(fig_dir, "outlier_map_weekday.png")
   #     ggplot2::ggsave(path, target_outlier_map_weekday_plot, width = 12, height = 8, dpi = 300)
   #     path
   #   },
@@ -487,7 +529,7 @@ list(
   # tar_target(
   #   target_outlier_map_weekend_png,
   #   {
-  #     path <- "figures/outlier_map_weekend.png"
+  #     path <- file.path(fig_dir, "outlier_map_weekend.png")
   #     ggplot2::ggsave(path, target_outlier_map_weekend_plot, width = 12, height = 8, dpi = 300)
   #     path
   #   },
@@ -498,7 +540,7 @@ list(
   tar_target(
     target_daily_coverage_score_png,
     {
-      path <- "figures/daily_coverage_score_march_2023.png"
+      path <- file.path(fig_dir, "daily_coverage_score_march_2023.png")
       ggplot2::ggsave(path, target_daily_coverage_score_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -508,7 +550,7 @@ list(
   tar_target(
     target_user_count_residuals_png,
     {
-      path <- "figures/daily_user_count_residuals_march_2023.png"
+      path <- file.path(fig_dir, "daily_user_count_residuals_march_2023.png")
       ggplot2::ggsave(path, target_user_count_residuals_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -518,7 +560,7 @@ list(
   tar_target(
     target_method_comparison_png,
     {
-      path <- "figures/adjustment_method_comparison_march_2023.png"
+      path <- file.path(fig_dir, "adjustment_method_comparison_march_2023.png")
       ggplot2::ggsave(path, target_method_comparison_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -528,7 +570,7 @@ list(
   tar_target(
     target_margin_diagnostic_png,
     {
-      path <- "figures/margin_diagnostic_scatter.png"
+      path <- file.path(fig_dir, "margin_diagnostic_scatter.png")
       ggplot2::ggsave(path, target_margin_diagnostic_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -539,7 +581,7 @@ list(
   tar_target(
     target_level3_heatmap_png,
     {
-      path <- "figures/level3_residual_heatmap_march_2023.png"
+      path <- file.path(fig_dir, "level3_residual_heatmap_march_2023.png")
       ggplot2::ggsave(path, target_level3_heatmap_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -557,7 +599,6 @@ list(
       target_adj_selection_pct_over65_combined,
       target_adj_selection_pct_spanish_combined,
       target_adj_selection_gini_combined,
-      target_adj_multilevel_combined, 
       target_benchmark_clean
     )
   ),
@@ -565,7 +606,7 @@ list(
   tar_target(
     target_level3_stacked_bar_png,
     {
-      path <- "figures/level3_residual_stacked_bar_march_2023.png"
+      path <- file.path(fig_dir, "level3_residual_stacked_bar_march_2023.png")
       ggplot2::ggsave(path, target_level3_stacked_bar_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -578,14 +619,14 @@ list(
       target_adj_selection_income_combined, target_adj_selection_mean_age_combined,
       target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined,
       target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined,
-      target_adj_multilevel_combined, target_benchmark_clean,
+      target_benchmark_clean,
       highlight_methods = c("Unadjusted (Raw MPD)")
     )
   ),
   tar_target(
     target_level3_stacked_bar_hl1_png,
     {
-      path <- "figures/level3_residual_stacked_bar_hl1_march_2023.png"
+      path <- file.path(fig_dir, "level3_residual_stacked_bar_hl1_march_2023.png")
       ggplot2::ggsave(path, target_level3_stacked_bar_hl1_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -599,14 +640,14 @@ list(
       target_adj_selection_income_combined, target_adj_selection_mean_age_combined,
       target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined,
       target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined,
-      target_adj_multilevel_combined, target_benchmark_clean,
-      highlight_methods = c("Inverse Penetration", "Multilevel Model")
+      target_benchmark_clean,
+      highlight_methods = c("Inverse Pen. (pop. ratio)")
     )
   ),
   tar_target(
     target_level3_stacked_bar_hl2_png,
     {
-      path <- "figures/level3_residual_stacked_bar_hl2_march_2023.png"
+      path <- file.path(fig_dir, "level3_residual_stacked_bar_hl2_march_2023.png")
       ggplot2::ggsave(path, target_level3_stacked_bar_hl2_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -617,7 +658,7 @@ list(
   tar_target(
     target_daily_coverage_score_work_png,
     {
-      path <- "figures/daily_coverage_score_work_march_2023.png"
+      path <- file.path(fig_dir, "daily_coverage_score_work_march_2023.png")
       ggplot2::ggsave(path, target_daily_coverage_score_plot_work, width = 12, height = 8, dpi = 300)
       path
     },
@@ -627,7 +668,7 @@ list(
   tar_target(
     target_daily_coverage_score_all_png,
     {
-      path <- "figures/daily_coverage_score_all_march_2023.png"
+      path <- file.path(fig_dir, "daily_coverage_score_all_march_2023.png")
       ggplot2::ggsave(path, target_daily_coverage_score_plot_all, width = 12, height = 8, dpi = 300)
       path
     },
@@ -637,7 +678,7 @@ list(
   tar_target(
     target_activity_combo_coverage_work_png,
     {
-      path <- "figures/activity_combo_bias_work_march_2023.png"
+      path <- file.path(fig_dir, "activity_combo_bias_work_march_2023.png")
       ggplot2::ggsave(path, target_activity_combo_coverage_work_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -647,7 +688,7 @@ list(
   tar_target(
     target_activity_combo_coverage_work_frequent_png,
     {
-      path <- "figures/activity_combo_bias_work_frequent_march_2023.png"
+      path <- file.path(fig_dir, "activity_combo_bias_work_frequent_march_2023.png")
       ggplot2::ggsave(path, target_activity_combo_coverage_work_frequent_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -657,7 +698,7 @@ list(
   tar_target(
     target_activity_combo_coverage_png,
     {
-      path <- "figures/activity_combo_bias_march_2023.png"
+      path <- file.path(fig_dir, "activity_combo_bias_march_2023.png")
       ggplot2::ggsave(path, target_activity_combo_coverage_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -667,7 +708,7 @@ list(
   tar_target(
     target_activity_combo_coverage_best_png,
     {
-      path <- "figures/activity_combo_bias_best_march_2023.png"
+      path <- file.path(fig_dir, "activity_combo_bias_best_march_2023.png")
       ggplot2::ggsave(path, target_activity_combo_coverage_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -677,7 +718,7 @@ list(
   tar_target(
     target_activity_combo_coverage_csv,
     {
-      path <- "figures/activity_combo_bias_march_2023.csv"
+      path <- file.path(fig_dir, "activity_combo_bias_march_2023.csv")
       readr::write_csv(target_activity_combo_coverage_summary, path)
       path
     },
@@ -687,7 +728,7 @@ list(
   tar_target(
     target_pop_coverage_png,
     {
-      path <- "figures/population_coverage_march_2023.png"
+      path <- file.path(fig_dir, "population_coverage_march_2023.png")
       ggplot2::ggsave(path, target_pop_coverage_plot, width = 12, height = 8, dpi = 300)
       path
     },
@@ -697,7 +738,7 @@ list(
   tar_target(
     target_pop_vs_coverage_png,
     {
-      path <- "figures/pop_vs_coverage_score_march_2023.png"
+      path <- file.path(fig_dir, "pop_vs_coverage_score_march_2023.png")
       ggplot2::ggsave(path, target_pop_vs_coverage_plot, width = 12, height = 8, dpi = 300)
       path
     },

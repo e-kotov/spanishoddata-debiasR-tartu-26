@@ -1,18 +1,33 @@
 #' Fetch Resident Population Estimates from MITMS
-#' Based on type = 'overnight_stays' where id_residence == id_overnight_stay
+#' Based on type = 'overnight_stays': residents of a municipality staying in it.
+#'
+#' In the municipal file, residence is coded by district for large municipalities
+#' (`0801901`, or `0306602_AD` for a district aggregate), while the overnight
+#' zone is the municipality (`08019`). Matching the raw codes dropped every such
+#' municipality, so district residences are mapped to their municipality (first
+#' five characters) and summed. Municipality (`01001`) and municipality-aggregate
+#' (`01004_AM`) codes are kept as they are.
 fetch_mitms_population <- function(dates) {
   configure_data_cache()
 
   # Fetch overnight stays
   res <- spanishoddata::spod_get(type = "overnight_stays", zones = "muni", dates = dates, max_download_size_gb = 5)
 
-  # Filter for residents staying in their own zone
   # 'n_persons' represents the MITMS estimate of residents for that day
   res_residents <- res |>
-    dplyr::filter(id_residence == id_overnight_stay) |>
-    dplyr::group_by(id_residence) |>
-    dplyr::summarise(mitms_resident_count = mean(n_persons, na.rm = TRUE), .groups = "drop") |>
-    dplyr::rename(origin = id_residence) |>
+    dplyr::mutate(
+      id_residence = as.character(id_residence),
+      id_overnight_stay = as.character(id_overnight_stay),
+      residence_muni = dplyr::if_else(
+        nchar(id_residence) == 7L | substr(id_residence, 8L, 10L) == "_AD",
+        substr(id_residence, 1L, 5L),
+        id_residence
+      )
+    ) |>
+    dplyr::filter(residence_muni == id_overnight_stay) |>
+    dplyr::summarise(n_persons = sum(n_persons, na.rm = TRUE), .by = c(date, residence_muni)) |>
+    dplyr::summarise(mitms_resident_count = mean(n_persons, na.rm = TRUE), .by = residence_muni) |>
+    dplyr::rename(origin = residence_muni) |>
     dplyr::collect()
 
   return(res_residents)
