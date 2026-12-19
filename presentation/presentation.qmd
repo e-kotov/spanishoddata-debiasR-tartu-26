@@ -19,6 +19,17 @@ format:
     pdf-separate-fragments: true
 ---
 
+## Corrections (19 December 2026) {.smaller}
+
+The results below were recomputed after errors in the June 2026 analysis were found.
+
+- **Scoring per day.** The Census counts commuters on one day, but the June figures compared it with the sum of seven days per municipality. That inflated every error and changed the ranking of the methods.
+- **Selection rate.** $r_t$ was fitted against a table that held only trips staying inside a municipality. It is now fitted on municipality totals. Adjusted totals change from +20 to +39 % of the Census to +0.3 to +0.6 %.
+- **MITMA residents.** Large municipalities are coded by district in the MITMA overnight-stay file, so in June only 21 of 151 municipalities had a resident count. Districts are now added up per municipality. Inverse penetration now gives 97 % of the Census total instead of 6 %.
+- **Methods marked \*** are fitted to the same Census figures they are scored against (raking; the selection rate, whose penetration is MPD outflow ÷ Census commuters), so their fit is in-sample. Inverse penetration rescales by MITMA ÷ Census residents; it is not a coverage correction.
+- **Multilevel model** removed from the comparison: its counterfactual lies far outside the observed range of bias.
+- **Residual bands** are now fixed relative errors (≤ 5 % to > 50 %), not standard deviations. The activity-filter slides now show the current figures. debiasR 670b063 (main + PR #105).
+
 ## Data and Methods {vertical-align="center"}
 
 ```{=html}
@@ -77,12 +88,12 @@ format:
 
 # Results
 
-## Population Coverage Bias
+## MITMA vs. Census Residents
 
 ![](../figures/population_coverage_march_2023.png){fig-align="center"}
 
 
-## Coverage Bias by Area Population
+## MITMA vs. Census Residents by Area Population
 
 ![](../figures/pop_vs_coverage_score_march_2023.png){fig-align="center"}
 
@@ -101,43 +112,43 @@ format:
 ![](../figures/outlier_map_weekend.png){fig-align="center"} -->
 
 
-## Daily Flow Coverage Ratio
+## Daily Flow-to-Census Ratio
 
 ### 🏠 home → 💼🎓 work/study + 🛒 frequent + 🎭 infrequent
 
 ![](../figures/daily_coverage_score_all_march_2023.png){fig-align="center"}
 
 
-## Daily Flow Coverage Ratio
+## Daily Flow-to-Census Ratio
 
 ### 🏠 home → 💼🎓 work/study
 
 ![](../figures/daily_coverage_score_work_march_2023.png){fig-align="center"}
 
 
-## Daily Flow Coverage Ratio
+## Daily Flow-to-Census Ratio
 
 ### 🏠 home → 💼🎓 work/study + 🎭 infrequent
 
 ![](../figures/daily_coverage_score_march_2023.png){fig-align="center"}
 
-## Flow Coverage Ratio by Activity Filters
+## Flow-to-Census Ratio by Activity Filters
 
 ### 💼🎓 work/study only
 
-![](../figures/activity_combo_coverage_work_march_2023.png){fig-align="center"}
+![](../figures/activity_combo_bias_work_march_2023.png){fig-align="center"}
 
-## Flow Coverage Ratio by Activity Filters
+## Flow-to-Census Ratio by Activity Filters
 
 ### 💼🎓 work/study + 🛒 frequent
 
-![](../figures/activity_combo_coverage_work_frequent_march_2023.png){fig-align="center"}
+![](../figures/activity_combo_bias_work_frequent_march_2023.png){fig-align="center"}
 
-## Flow Coverage Ratio by Activity Filters
+## Flow-to-Census Ratio by Activity Filters
 
 ### Best match: 💼🎓 work/study + 🎭 infrequent
 
-![](../figures/activity_combo_coverage_best_march_2023.png){fig-align="center"}
+![](../figures/activity_combo_bias_best_march_2023.png){fig-align="center"}
 
 ## Standardized User-Count Residuals
 
@@ -147,7 +158,7 @@ format:
 
 ## Bias Adjustment Performance
 
-### Origin-marginal fit only
+### Origin-marginal fit per day; * calibrated on the same benchmark (in-sample)
 
 ![](../figures/adjustment_method_comparison_march_2023.png){fig-align="center"}
 
