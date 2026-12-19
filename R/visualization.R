@@ -288,7 +288,7 @@ plot_method_comparison <- function(comparison_df) {
       fill = "Metric",
       caption = paste(
         "Per origin-day against the one-day origin commuter benchmark; lower is closer.",
-        "* calibrated on the same benchmark (in-sample); raking meets it by construction.",
+        "* fits its parameters (raking factors, selection rate r) to this same benchmark.",
         sep = "\n"
       )
     ) +
@@ -671,7 +671,7 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
       y = "Share of municipality-days",
       title = "Origin-Marginal Residuals by Relative Error",
       subtitle = "Share of municipality-days by |adjusted - Census| / Census",
-      caption = "* calibrated on the same origin benchmark (in-sample); raking meets it by construction"
+      caption = "* fits its parameters (raking factors, selection rate r) to this same benchmark"
     ) +
     ggplot2::theme_minimal(base_size = 20) +
     ggplot2::theme(
