@@ -153,10 +153,10 @@ All results were recomputed with per-day scoring against the one-day Census benc
 
 ### Raking and the selection rate (*) fit their parameters to the same Census totals they are scored on.
 
-![](../figures/adjustment_method_comparison_march_2023.png){fig-align="center" height="470px"}
+![](../figures/adjustment_method_comparison_march_2023.png){fig-align="center" height="420px"}
 
-::: {style="font-size: 0.6em;"}
-Raking matches the Census by construction. The selection rate cuts RMSE from 28,800 to 12,000–17,100 and MAE from 9,300 to 5,400–6,000; the covariate matters little. Inverse penetration helps less: RMSE 22,600, MAE 7,700.
+::: {style="font-size: 0.55em;"}
+RMSE / MAE: raw 28,800 / 9,300; inverse penetration 22,600 / 7,700; selection rate 12,000–17,100 / 5,400–6,000, whatever the covariate. Raking matches the Census by construction.
 :::
 
 <!-- ## Origin Marginal Validation
