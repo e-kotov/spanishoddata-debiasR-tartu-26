@@ -418,6 +418,31 @@ plot_margin_diagnostic <- function(mpd_combined, adj_combined, benchmark_clean) 
     theme(strip.text = element_text(face = "bold", size = 16))
 }
 
+#' Fixed relative-error bands for origin-marginal residuals
+#'
+#' Bands are |adjusted - benchmark| / benchmark, so they mean the same thing for
+#' every method and every run. (Bands in units of a residual SD depended on the
+#' spread of the data being plotted and stopped separating the methods.)
+residual_band_levels <- c("\u2264 5%", "5\u201310%", "10\u201325%", "25\u201350%", "> 50%")
+residual_band_colours <- stats::setNames(
+  c("#1A9850", "#A6D96A", "#FEE08B", "#FDAE61", "#D73027"),
+  residual_band_levels
+)
+residual_pct_band <- function(flow, flow_bench) {
+  rel_error <- dplyr::if_else(
+    flow_bench > 0,
+    abs(flow - flow_bench) / flow_bench,
+    dplyr::if_else(flow == 0, 0, Inf)
+  )
+  dplyr::case_when(
+    rel_error <= 0.05 ~ residual_band_levels[1],
+    rel_error <= 0.10 ~ residual_band_levels[2],
+    rel_error <= 0.25 ~ residual_band_levels[3],
+    rel_error <= 0.50 ~ residual_band_levels[4],
+    TRUE ~ residual_band_levels[5]
+  )
+}
+
 #' Plot Level 3 Residual Heatmap (Origin Marginals)
 plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target_adj_inv_pen_combined, target_adj_selection_income_combined, target_adj_selection_mean_age_combined, target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined, target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined, benchmark_clean) {
   
@@ -464,43 +489,24 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
     build_method_comparison(adj_sel_gin, "Sel. Rate (Gini)*")
   )
   
-  # Calculate standard deviation of residuals
-  adjusted_reference_sd <- flow_comparison |>
-    dplyr::mutate(residual = flow_adj - flow_bench) |>
-    dplyr::pull(residual) |>
-    stats::sd(na.rm = TRUE)
-    
-  if (!is.finite(adjusted_reference_sd) || adjusted_reference_sd <= 0) {
-    adjusted_reference_sd <- 1
-  }
-
   raw_reference <- flow_comparison |>
     dplyr::select(day, origin, destination, flow_mpd, flow_bench) |>
     dplyr::distinct() |>
     dplyr::transmute(
       method_label = "Unadjusted (Raw MPD)",
-      residual = flow_mpd - flow_bench
+      residual_band = residual_pct_band(flow_mpd, flow_bench)
     )
     
   adj_reference <- flow_comparison |>
     dplyr::transmute(
       method_label = method_label,
-      residual = flow_adj - flow_bench
+      residual_band = residual_pct_band(flow_adj, flow_bench)
     )
     
-  residual_data <- dplyr::bind_rows(raw_reference, adj_reference) |>
-    dplyr::mutate(
-      residual_sd_score = abs(residual) / adjusted_reference_sd,
-      residual_band = dplyr::case_when(
-        residual_sd_score > 4 ~ "Greater than 4.0 SD",
-        residual_sd_score > 3 ~ "3.0 to 4.0 SD",
-        residual_sd_score > 2 ~ "2.0 to 3.0 SD",
-        TRUE ~ "Less than 2.0 SD"
-      )
-    )
+  residual_data <- dplyr::bind_rows(raw_reference, adj_reference)
 
   method_levels <- c("Unadjusted (Raw MPD)", "Raking Ratio*", "Inverse Pen. (pop. ratio)", "Sel. Rate (Net Income)*", "Sel. Rate (Mean Age)*", "Sel. Rate (% <18)*", "Sel. Rate (% >65)*", "Sel. Rate (% Native)*", "Sel. Rate (Gini)*")
-  band_levels <- c("Less than 2.0 SD", "2.0 to 3.0 SD", "3.0 to 4.0 SD", "Greater than 4.0 SD")
+  band_levels <- residual_band_levels
 
   heatmap_data <- residual_data |>
     dplyr::count(method_label, residual_band, name = "n") |>
@@ -538,9 +544,9 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
     ggplot2::scale_x_discrete(position = "bottom", guide = ggplot2::guide_axis(n.dodge = 2)) +
     ggplot2::labs(
       x = NULL,
-      y = "Residual Standard Deviation Band",
+      y = "|Adjusted - Census| / Census",
       title = "Origin-Marginal Residual Heatmap",
-      subtitle = "Percentage of origin-days in each residual standard deviation band"
+      subtitle = "Percentage of municipality-days in each relative-error band"
     ) +
     ggplot2::theme_minimal(base_size = 14) +
     ggplot2::theme(
@@ -599,45 +605,24 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
     build_method_comparison(adj_sel_gin, "Sel. Rate (Gini)*")
   )
   
-  # Reference SD: residuals of the unadjusted MPD. (Raking residuals, used before,
-  # are ~0 once margins are compared per day, because raking meets them exactly.)
-  adjusted_reference_sd <- flow_comparison |>
-    dplyr::distinct(day, origin, flow_mpd, flow_bench) |>
-    dplyr::mutate(residual = flow_mpd - flow_bench) |>
-    dplyr::pull(residual) |>
-    stats::sd(na.rm = TRUE)
-    
-  if (!is.finite(adjusted_reference_sd) || adjusted_reference_sd <= 0) {
-    adjusted_reference_sd <- 1
-  }
-
   raw_reference <- flow_comparison |>
     dplyr::select(day, origin, destination, flow_mpd, flow_bench) |>
     dplyr::distinct() |>
     dplyr::transmute(
       method_label = "Unadjusted (Raw MPD)",
-      residual = flow_mpd - flow_bench
+      residual_band = residual_pct_band(flow_mpd, flow_bench)
     )
     
   adj_reference <- flow_comparison |>
     dplyr::transmute(
       method_label = method_label,
-      residual = flow_adj - flow_bench
+      residual_band = residual_pct_band(flow_adj, flow_bench)
     )
     
-  residual_data <- dplyr::bind_rows(raw_reference, adj_reference) |>
-    dplyr::mutate(
-      residual_sd_score = abs(residual) / adjusted_reference_sd,
-      residual_band = dplyr::case_when(
-        residual_sd_score > 4 ~ "Greater than 4.0 SD",
-        residual_sd_score > 3 ~ "3.0 to 4.0 SD",
-        residual_sd_score > 2 ~ "2.0 to 3.0 SD",
-        TRUE ~ "Less than 2.0 SD"
-      )
-    )
+  residual_data <- dplyr::bind_rows(raw_reference, adj_reference)
 
   method_levels <- c("Unadjusted (Raw MPD)", "Raking Ratio*", "Inverse Pen. (pop. ratio)", "Sel. Rate (Net Income)*", "Sel. Rate (Mean Age)*", "Sel. Rate (% <18)*", "Sel. Rate (% >65)*", "Sel. Rate (% Native)*", "Sel. Rate (Gini)*")
-  band_levels <- c("Less than 2.0 SD", "2.0 to 3.0 SD", "3.0 to 4.0 SD", "Greater than 4.0 SD")
+  band_levels <- residual_band_levels
 
   heatmap_data <- residual_data |>
     dplyr::count(method_label, residual_band, name = "n") |>
@@ -668,29 +653,24 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
   ) +
     ggplot2::geom_col(ggplot2::aes(colour = is_highlighted), width = 0.8, linewidth = 1.2) +
     ggplot2::geom_text(
-      ggplot2::aes(label = ifelse(residual_band == "Less than 2.0 SD", label, "")), 
+      ggplot2::aes(label = ifelse(residual_band == residual_band_levels[1], label, "")), 
       position = ggplot2::position_stack(vjust = 0.5), 
       size = 6,
       colour = "grey10"
     ) +
     ggplot2::scale_colour_manual(values = c("yes" = "black", "no" = NA), guide = "none") +
     ggplot2::scale_fill_manual(
-      values = c(
-        "Less than 2.0 SD" = "#A8D5BA",    # Soft Green (Good)
-        "2.0 to 3.0 SD" = "#F9E79F",       # Soft Yellow (Warning)
-        "3.0 to 4.0 SD" = "#F5B041",       # Orange (Bad)
-        "Greater than 4.0 SD" = "#E74C3C"  # Red (Very Bad)
-      ),
-      name = "Residual SD Band"
+      values = residual_band_colours,
+      name = "|Error| / Census"
     ) +
     ggplot2::scale_y_continuous(labels = function(x) paste0(x, "%")) +
     ggplot2::scale_x_discrete(limits = rev) + # Reverse so Unadjusted is at the top
     ggplot2::coord_flip() +
     ggplot2::labs(
       x = NULL,
-      y = "Share of Municipalities",
-      title = "Origin-Marginal Residuals by SD Band",
-      subtitle = "Share of municipality-days in each error band (SD of unadjusted residuals)",
+      y = "Share of municipality-days",
+      title = "Origin-Marginal Residuals by Relative Error",
+      subtitle = "Share of municipality-days by |adjusted - Census| / Census",
       caption = "* calibrated on the same origin benchmark (in-sample); raking meets it by construction"
     ) +
     ggplot2::theme_minimal(base_size = 20) +
