@@ -279,6 +279,7 @@ plot_method_comparison <- function(comparison_df) {
     scale_linewidth_manual(values = c("yes" = 1.2, "no" = 0), guide = "none") +
     coord_flip() +
     theme_minimal(base_size = 20) +
+    scale_y_continuous(labels = scales::label_comma(), expand = ggplot2::expansion(mult = c(0, 0.06))) +
     scale_fill_manual(values = c("MAE" = "#4DAF4A", "RMSE" = "#377EB8")) +
     labs(
       title = "Bias Adjustment Performance",
@@ -297,7 +298,8 @@ plot_method_comparison <- function(comparison_df) {
       axis.title.y = element_text(face = "bold"),
       axis.title.x = element_text(face = "bold"),
       axis.text.y = element_text(face = y_faces),
-      plot.title = element_text(face = "bold", size = 24)
+      plot.title = element_text(face = "bold", size = 24),
+      plot.margin = ggplot2::margin(10, 30, 10, 10)
     )
 }
 
