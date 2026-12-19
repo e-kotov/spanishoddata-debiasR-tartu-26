@@ -119,7 +119,7 @@ plot_pop_vs_coverage_score <- function(pop_coverage_combined) {
       plot.title.position = "plot",
       plot.title = element_text(face = "bold", size = 32, vjust = 1, lineheight = 1.1),
       plot.subtitle = element_text(size = 22, color = "gray40", lineheight = 1.1),
-      axis.title.y = element_text(angle = 0, vjust = 0.5, hjust = 0.5, size = 22, face = "bold", margin = margin(r = 15)),
+      axis.title.y = element_text(size = 22, face = "bold", margin = margin(r = 15)),
       axis.title.x = element_text(size = 22, face = "bold"),
       axis.text = element_text(color = "black")
     )
