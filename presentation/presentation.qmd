@@ -85,6 +85,8 @@ format:
 
 ## MITMA vs. Census Residents by Area Population
 
+### Corrected 19 December 2026 · largest municipalities now included
+
 ![](../figures/pop_vs_coverage_score_march_2023.png){fig-align="center"}
 
 <!-- 
