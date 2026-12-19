@@ -64,9 +64,7 @@ benchmarks through [`ineapir`](https://cran.r-project.org/package=ineapir), and
 2022 municipal population through
 [`ineAtlas`](https://cran.r-project.org/package=ineAtlas). Bias measurement and
 adjustment use [`debiasR`](https://github.com/de-bias/debiasR), locked in
-`renv.lock` to commit `670b063` (main plus
-[PR #105](https://github.com/de-bias/debiasR/pull/105)); `_targets.R` stops on
-any other version.
+`renv.lock` to commit `1ca3f6b9`; `_targets.R` stops on any other version.
 
 Adjusted flows are aggregated to origin totals and compared, per day, with the
 Census commuter total of each municipality. This is an origin-margin fit, not
@@ -85,9 +83,9 @@ The results shown in Tartu in June 2026 were invalid and have been recomputed:
 origin totals are now compared per day with the one-day Census benchmark (the
 June figures summed seven days), the selection rate is calibrated on
 municipality totals, MITMA residences coded by district are matched to their
-municipality, the slides use the figures the pipeline writes, and debiasR is
-locked at `670b063`. The multilevel model is no longer part of the level
-comparison.
+municipality, the selection rate's penetration is MITMA residents / Census
+residents, and the slides use the figures the pipeline writes. The multilevel
+model is no longer part of the level comparison.
 
 ## License
 

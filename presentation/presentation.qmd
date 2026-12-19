@@ -5,7 +5,8 @@ author:
   - "Simone Aumann"
   - "Helena Gartmeier"
   - "Egor Kotov"
-date: today
+date: 2026-06-08
+date-format: "[Updated 19 December 2026 (first presented] MMMM YYYY[)]"
 format:
   revealjs:
     theme: [default, custom.scss]
@@ -21,7 +22,7 @@ format:
 
 ## Revised 19 December 2026
 
-All results were recomputed with per-day scoring against the one-day Census benchmark, MITMA residences matched at municipality level, the selection rate calibrated on municipality totals, and debiasR 670b063. The figures shown in June 2026 were invalid.
+All results were recomputed with per-day scoring against the one-day Census benchmark, MITMA residences matched at municipality level, and the selection rate calibrated on municipality totals with MITMA ÷ Census residents as penetration. The figures shown in June 2026 were invalid.
 
 ## Data and Methods {vertical-align="center"}
 
