@@ -83,7 +83,7 @@ format:
 ![](../figures/population_coverage_march_2023.png){fig-align="center"}
 
 
-## MITMA vs. Census Residents by Population
+## [MITMA vs. Census Residents by Population]{style="font-size: 0.85em;"}
 
 ### Corrected 19 December 2026 · 422 more municipalities now included, up to Madrid
 
