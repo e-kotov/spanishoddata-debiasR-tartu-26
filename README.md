@@ -71,24 +71,23 @@ any other version.
 Adjusted flows are aggregated to origin totals and compared, per day, with the
 Census commuter total of each municipality. This is an origin-margin fit, not
 an origin-destination fit. Methods marked `*` (raking ratio and selection rate)
-are fitted to the same Census totals they are scored against, so their fit is
-in-sample. The selection rate's penetration input is set by
-`selection_penetration` in `_targets.R`: `"in_sample"` (MPD outflow / Census
-commuters, the default) or `"residents"` (MITMA residents / Census residents).
+fit their parameters (raking factors, the selection rate r) to the same Census
+totals they are scored against. The selection rate's penetration is MITMA
+residents / Census residents, which does not use the commuter benchmark
+(`selection_penetration` in `_targets.R`).
 
 The analyzed period is Monday, March 6, 2023 through Sunday, March 12, 2023.
 Downloaded source data and the `targets` object store are not committed.
 
-## Corrections (19 December 2026)
+## Revised 19 December 2026
 
-The results shown in Tartu in June 2026 contained errors that have been fixed:
-origin totals were compared with the one-day benchmark after summing seven
-days; the selection rate was calibrated against a table holding only
-within-municipality trips; MITMA residents of large municipalities, coded by
-district, were not matched to their municipality; and the activity-filter
-slides showed outdated figures. The multilevel model is no longer part of the
-level comparison. See the "Corrections" slide and the pull request that
-introduced these changes for details and old-versus-new numbers.
+The results shown in Tartu in June 2026 were invalid and have been recomputed:
+origin totals are now compared per day with the one-day Census benchmark (the
+June figures summed seven days), the selection rate is calibrated on
+municipality totals, MITMA residences coded by district are matched to their
+municipality, the slides use the figures the pipeline writes, and debiasR is
+locked at `670b063`. The multilevel model is no longer part of the level
+comparison.
 
 ## License
 

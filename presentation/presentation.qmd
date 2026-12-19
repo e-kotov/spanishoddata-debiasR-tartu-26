@@ -19,16 +19,9 @@ format:
     pdf-separate-fragments: true
 ---
 
-## Corrections (19 December 2026) {.smaller .scrollable}
+## Revised 19 December 2026
 
-The results below were recomputed after errors in the June 2026 analysis were found.
-
-- **Scoring per day.** The Census counts commuters on one day, but the June figures compared it with the sum of seven days per municipality. That inflated every error and changed the ranking of the methods.
-- **Selection rate.** $r_t$ was fitted against a table that held only trips staying inside a municipality. It is now fitted on municipality totals. Adjusted totals change from +20 to +39 % of the Census to +0.3 to +0.6 %.
-- **MITMA residents.** Large municipalities are coded by district in the MITMA overnight-stay file, so in June only 21 of 151 municipalities had a resident count. Districts are now added up per municipality. Inverse penetration now gives 97 % of the Census total instead of 6 %.
-- **Methods marked \*** are fitted to the same Census figures they are scored against (raking; the selection rate, whose penetration is MPD outflow ÷ Census commuters), so their fit is in-sample. Inverse penetration rescales by MITMA ÷ Census residents; it is not a coverage correction.
-- **Multilevel model** removed from the comparison: its counterfactual lies far outside the observed range of bias.
-- **Residual bands** are now fixed relative errors (≤ 5 % to > 50 %), not standard deviations. The activity-filter slides now show the current figures. debiasR 670b063 (main + PR #105).
+All results were recomputed with per-day scoring against the one-day Census benchmark, MITMA residences matched at municipality level, the selection rate calibrated on municipality totals, and debiasR 670b063. The figures shown in June 2026 were invalid.
 
 ## Data and Methods {vertical-align="center"}
 
@@ -158,9 +151,13 @@ The results below were recomputed after errors in the June 2026 analysis were fo
 
 ## Bias Adjustment Performance
 
-### Origin-marginal fit per day; * calibrated on the same benchmark (in-sample)
+### Raking and the selection rate (*) fit their parameters to the same Census totals they are scored on.
 
-![](../figures/adjustment_method_comparison_march_2023.png){fig-align="center"}
+![](../figures/adjustment_method_comparison_march_2023.png){fig-align="center" height="470px"}
+
+::: {style="font-size: 0.6em;"}
+Raking matches the Census by construction. The selection rate cuts RMSE from 28,800 to 12,000–17,100 and MAE from 9,300 to 5,400–6,000; the covariate matters little. Inverse penetration helps less: RMSE 22,600, MAE 7,700.
+:::
 
 <!-- ## Origin Marginal Validation
 
@@ -172,12 +169,18 @@ The results below were recomputed after errors in the June 2026 analysis were fo
 
 ## Origin-Marginal Residuals
 
+### Within 5 % of the Census: raw 26 %, inverse penetration 32 %, selection rate 42–46 % of municipality-days
+
 ![](../figures/level3_residual_stacked_bar_march_2023.png){fig-align="center" height="500px"}
 
 ## Origin-Marginal Residuals
 
+### Unadjusted: 46 % of municipality-days are off by more than 10 %
+
 ![](../figures/level3_residual_stacked_bar_hl1_march_2023.png){fig-align="center" height="500px"}
 
 ## Origin-Marginal Residuals
+
+### Inverse penetration: 37 % are still off by more than 10 %; the selection rate leaves 30–32 %
 
 ![](../figures/level3_residual_stacked_bar_hl2_march_2023.png){fig-align="center" height="500px"}
