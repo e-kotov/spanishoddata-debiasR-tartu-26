@@ -33,9 +33,9 @@ plot_daily_coverage_score <- function(daily_coverage_combined, max_x = 4) {
     scale_y_continuous(breaks = x_breaks) +
     scale_fill_manual(values = c("Weekday" = "#1F78B4", "Weekend" = "#E31A1C")) +
     labs(
-      title = "Daily Flow Coverage Ratio",
+      title = "Daily Flow-to-Census Ratio",
       subtitle = expression(r[i] == F[i] / T[i]),
-      y = expression("Flow coverage ratio, " * r[i]),
+      y = expression("MPD / Census, " * r[i]),
       x = "Day of\nWeek",
       caption = "Data Source: MITMS flows via {spanishoddata} vs. ECEPOV"
     ) +
@@ -68,9 +68,9 @@ plot_population_coverage <- function(pop_coverage_combined) {
     scale_y_continuous(n.breaks = 8) +
     scale_fill_manual(values = c("Weekday" = "#1F78B4", "Weekend" = "#E31A1C")) +
     labs(
-      title = "Population Coverage Bias",
+      title = "MITMA vs. Census Residents",
       subtitle = NULL,
-      y = expression("Coverage bias, " * b[i]),
+      y = expression(b[i] == 1 - "MITMA / Census"),
       x = "Day of\nWeek",
       caption = "Data Source: MITMS overnight stays vs. ineAtlas"
     ) +
@@ -101,10 +101,10 @@ plot_pop_vs_coverage_score <- function(pop_coverage_combined) {
     theme_minimal(base_size = 24) +
     scale_color_manual(values = c("Weekday" = "#1F78B4", "Weekend" = "#E31A1C"), name = "Day Type") +
     labs(
-      title = "Coverage bias by area population size",
-      subtitle = "Does coverage bias vary with population size?",
+      title = "MITMA vs. Census residents by area population size",
+      subtitle = "MITMA residents are population-expanded estimates, not phone counts",
       x = expression("Census population, " * P[i]),
-      y = expression("Coverage bias, " * b[i]),
+      y = expression(b[i] == 1 - "MITMA / Census"),
       caption = "Data Source: MITMS overnight stays vs. ineAtlas"
     ) +
     theme(
@@ -186,10 +186,10 @@ plot_activity_combo_coverage <- function(activity_combo_coverage_combined, highl
       limits = c(0, 2),
       oob = scales::squish,
       na.value = "gray90",
-      name = "Median Flow Coverage Ratio\n< 1 underrepresented\n> 1 overrepresented"
+      name = "Median MPD / Census\n< 1 below benchmark\n> 1 above benchmark"
     ) +
     ggplot2::labs(
-      title = "Flow Coverage Ratio by Purpose-Filter Combination",
+      title = "Flow-to-Census Ratio by Purpose-Filter Combination",
       subtitle = "All destination-purpose subsets; activity at origin = Home",
       x = "Day of week",
       y = "Destination filters",
@@ -236,7 +236,7 @@ plot_user_count_residuals <- function(user_count_residuals_combined) {
     scale_fill_manual(values = c("Weekday" = "#1F78B4", "Weekend" = "#E31A1C")) +
     labs(
       title = "Standardized User-Count Residuals (Origin)",
-      subtitle = "0 = expected origin coverage",
+      subtitle = "0 = MPD outflow as expected from Census commuters",
       y = "Standardized user-count residual",
       x = "Day of\nWeek",
       caption = "Data Source: MITMS flows vs. ECEPOV (Origin Totals)"
@@ -282,11 +282,15 @@ plot_method_comparison <- function(comparison_df) {
     scale_fill_manual(values = c("MAE" = "#4DAF4A", "RMSE" = "#377EB8")) +
     labs(
       title = "Bias Adjustment Performance",
-      subtitle = "Origin-marginal fit (MAE, RMSE)",
+      subtitle = "Origin-marginal fit per day (MAE, RMSE)",
       x = "Adjustment Method",
       y = "Error (Trips)",
       fill = "Metric",
-      caption = "Lower values indicate better alignment with origin commuter benchmark"
+      caption = paste(
+        "Per origin-day against the one-day origin commuter benchmark; lower is closer.",
+        "* calibrated on the same benchmark (in-sample); raking meets it by construction.",
+        sep = "\n"
+      )
     ) +
     theme(
       legend.position = "top",
@@ -365,9 +369,8 @@ plot_outlier_map <- function(pop_coverage_combined, zones_raw,
 #' Plot Marginal Adjustment Diagnostic Scatter (Origin Totals)
 plot_margin_diagnostic <- function(mpd_combined, adj_combined, benchmark_clean) {
   # Aggregate raw MPD to origin margins
-  raw_margins <- mpd_combined |>
-    dplyr::group_by(origin) |>
-    dplyr::summarise(compared = sum(flow, na.rm = TRUE), .groups = "drop") |>
+  raw_margins <- origin_day_margins(mpd_combined, "flow") |>
+    dplyr::rename(compared = flow_adj) |>
     dplyr::inner_join(benchmark_clean, by = "origin") |>
     dplyr::transmute(
       origin,
@@ -377,9 +380,8 @@ plot_margin_diagnostic <- function(mpd_combined, adj_combined, benchmark_clean) 
     )
     
   # Aggregate Adjusted to origin margins
-  adj_margins <- adj_combined |>
-    dplyr::group_by(origin) |>
-    dplyr::summarise(compared = sum(flow_adj, na.rm = TRUE), .groups = "drop") |>
+  adj_margins <- origin_day_margins(adj_combined) |>
+    dplyr::rename(compared = flow_adj) |>
     dplyr::inner_join(benchmark_clean, by = "origin") |>
     dplyr::transmute(
       origin,
@@ -408,7 +410,7 @@ plot_margin_diagnostic <- function(mpd_combined, adj_combined, benchmark_clean) 
     theme_minimal(base_size = 18) +
     labs(
       title = "Origin Marginal Validation",
-      subtitle = "Total Generated Trips: Observed (Y) vs. Census Benchmark (X)",
+      subtitle = "Daily generated trips per origin-day: Observed (Y) vs. Census Benchmark (X)",
       x = "Census Benchmark (Total Commuters)",
       y = "Mobile Data (Total Outbound Flow)",
       caption = "Diagonal line represents perfect match. Points below the line indicate under-coverage."
@@ -417,13 +419,13 @@ plot_margin_diagnostic <- function(mpd_combined, adj_combined, benchmark_clean) 
 }
 
 #' Plot Level 3 Residual Heatmap (Origin Marginals)
-plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target_adj_inv_pen_combined, target_adj_selection_income_combined, target_adj_selection_mean_age_combined, target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined, target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined, target_adj_multilevel_combined, benchmark_clean) {
+plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target_adj_inv_pen_combined, target_adj_selection_income_combined, target_adj_selection_mean_age_combined, target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined, target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined, benchmark_clean) {
   
+  # Per day: the benchmark is one day of commuters
   aggregate_to_origins <- function(df, flow_col = "flow_adj") {
-    df |>
-      dplyr::group_by(origin) |>
-      dplyr::summarise(flow_adj = sum(.data[[flow_col]], na.rm = TRUE), .groups = "drop") |>
-      dplyr::mutate(origin = as.character(origin), destination = origin)
+    origin_day_margins(df, flow_col) |>
+      dplyr::select(day, origin, flow_adj) |>
+      dplyr::mutate(destination = origin)
   }
   
   mpd_origin <- aggregate_to_origins(mpd_combined, "flow") |> dplyr::rename(flow_mpd = flow_adj)
@@ -435,7 +437,6 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
   adj_sel_o65 <- aggregate_to_origins(target_adj_selection_pct_over65_combined)
   adj_sel_spa <- aggregate_to_origins(target_adj_selection_pct_spanish_combined)
   adj_sel_gin <- aggregate_to_origins(target_adj_selection_gini_combined)
-  adj_multi <- aggregate_to_origins(target_adj_multilevel_combined)
   
   bench_origin <- benchmark_clean |>
     dplyr::transmute(
@@ -447,21 +448,20 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
   # Create a combined comparison dataset
   build_method_comparison <- function(adj_df, method_name) {
     adj_df |>
-      dplyr::inner_join(mpd_origin, by = c("origin", "destination")) |>
+      dplyr::inner_join(mpd_origin, by = c("day", "origin", "destination")) |>
       dplyr::inner_join(bench_origin, by = c("origin", "destination")) |>
       dplyr::mutate(method_label = method_name)
   }
   
   flow_comparison <- dplyr::bind_rows(
-    build_method_comparison(adj_raking, "Raking Ratio"),
-    build_method_comparison(adj_inv_pen, "Inverse Penetration"),
-    build_method_comparison(adj_sel_inc, "Sel. Rate (Net Income)"),
-    build_method_comparison(adj_sel_age, "Sel. Rate (Mean Age)"),
-    build_method_comparison(adj_sel_u18, "Sel. Rate (% <18)"),
-    build_method_comparison(adj_sel_o65, "Sel. Rate (% >65)"),
-    build_method_comparison(adj_sel_spa, "Sel. Rate (% Native)"),
-    build_method_comparison(adj_sel_gin, "Sel. Rate (Gini)"),
-    build_method_comparison(adj_multi, "Multilevel Model")
+    build_method_comparison(adj_raking, "Raking Ratio*"),
+    build_method_comparison(adj_inv_pen, "Inverse Pen. (pop. ratio)"),
+    build_method_comparison(adj_sel_inc, "Sel. Rate (Net Income)*"),
+    build_method_comparison(adj_sel_age, "Sel. Rate (Mean Age)*"),
+    build_method_comparison(adj_sel_u18, "Sel. Rate (% <18)*"),
+    build_method_comparison(adj_sel_o65, "Sel. Rate (% >65)*"),
+    build_method_comparison(adj_sel_spa, "Sel. Rate (% Native)*"),
+    build_method_comparison(adj_sel_gin, "Sel. Rate (Gini)*")
   )
   
   # Calculate standard deviation of residuals
@@ -475,7 +475,7 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
   }
 
   raw_reference <- flow_comparison |>
-    dplyr::select(origin, destination, flow_mpd, flow_bench) |>
+    dplyr::select(day, origin, destination, flow_mpd, flow_bench) |>
     dplyr::distinct() |>
     dplyr::transmute(
       method_label = "Unadjusted (Raw MPD)",
@@ -499,7 +499,7 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
       )
     )
 
-  method_levels <- c("Unadjusted (Raw MPD)", "Raking Ratio", "Inverse Penetration", "Sel. Rate (Net Income)", "Sel. Rate (Mean Age)", "Sel. Rate (% <18)", "Sel. Rate (% >65)", "Sel. Rate (% Native)", "Sel. Rate (Gini)", "Multilevel Model")
+  method_levels <- c("Unadjusted (Raw MPD)", "Raking Ratio*", "Inverse Pen. (pop. ratio)", "Sel. Rate (Net Income)*", "Sel. Rate (Mean Age)*", "Sel. Rate (% <18)*", "Sel. Rate (% >65)*", "Sel. Rate (% Native)*", "Sel. Rate (Gini)*")
   band_levels <- c("Less than 2.0 SD", "2.0 to 3.0 SD", "3.0 to 4.0 SD", "Greater than 4.0 SD")
 
   heatmap_data <- residual_data |>
@@ -540,7 +540,7 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
       x = NULL,
       y = "Residual Standard Deviation Band",
       title = "Origin-Marginal Residual Heatmap",
-      subtitle = "Percentage of origins in each residual standard deviation band"
+      subtitle = "Percentage of origin-days in each residual standard deviation band"
     ) +
     ggplot2::theme_minimal(base_size = 14) +
     ggplot2::theme(
@@ -554,13 +554,13 @@ plot_level3_heatmap <- function(mpd_combined, target_adj_raking_combined, target
 }
 
 #' Plot Level 3 Residual Stacked Bar (Origin Marginals)
-plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, target_adj_inv_pen_combined, target_adj_selection_income_combined, target_adj_selection_mean_age_combined, target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined, target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined, target_adj_multilevel_combined, benchmark_clean, highlight_methods = NULL) {
+plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, target_adj_inv_pen_combined, target_adj_selection_income_combined, target_adj_selection_mean_age_combined, target_adj_selection_pct_under18_combined, target_adj_selection_pct_over65_combined, target_adj_selection_pct_spanish_combined, target_adj_selection_gini_combined, benchmark_clean, highlight_methods = NULL) {
   
+  # Per day: the benchmark is one day of commuters
   aggregate_to_origins <- function(df, flow_col = "flow_adj") {
-    df |>
-      dplyr::group_by(origin) |>
-      dplyr::summarise(flow_adj = sum(.data[[flow_col]], na.rm = TRUE), .groups = "drop") |>
-      dplyr::mutate(origin = as.character(origin), destination = origin)
+    origin_day_margins(df, flow_col) |>
+      dplyr::select(day, origin, flow_adj) |>
+      dplyr::mutate(destination = origin)
   }
   
   mpd_origin <- aggregate_to_origins(mpd_combined, "flow") |> dplyr::rename(flow_mpd = flow_adj)
@@ -572,7 +572,6 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
   adj_sel_o65 <- aggregate_to_origins(target_adj_selection_pct_over65_combined)
   adj_sel_spa <- aggregate_to_origins(target_adj_selection_pct_spanish_combined)
   adj_sel_gin <- aggregate_to_origins(target_adj_selection_gini_combined)
-  adj_multi <- aggregate_to_origins(target_adj_multilevel_combined)
   
   bench_origin <- benchmark_clean |>
     dplyr::transmute(
@@ -584,27 +583,27 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
   # Create a combined comparison dataset
   build_method_comparison <- function(adj_df, method_name) {
     adj_df |>
-      dplyr::inner_join(mpd_origin, by = c("origin", "destination")) |>
+      dplyr::inner_join(mpd_origin, by = c("day", "origin", "destination")) |>
       dplyr::inner_join(bench_origin, by = c("origin", "destination")) |>
       dplyr::mutate(method_label = method_name)
   }
   
   flow_comparison <- dplyr::bind_rows(
-    build_method_comparison(adj_raking, "Raking Ratio"),
-    build_method_comparison(adj_inv_pen, "Inverse Penetration"),
-    build_method_comparison(adj_sel_inc, "Sel. Rate (Net Income)"),
-    build_method_comparison(adj_sel_age, "Sel. Rate (Mean Age)"),
-    build_method_comparison(adj_sel_u18, "Sel. Rate (% <18)"),
-    build_method_comparison(adj_sel_o65, "Sel. Rate (% >65)"),
-    build_method_comparison(adj_sel_spa, "Sel. Rate (% Native)"),
-    build_method_comparison(adj_sel_gin, "Sel. Rate (Gini)"),
-    build_method_comparison(adj_multi, "Multilevel Model")
+    build_method_comparison(adj_raking, "Raking Ratio*"),
+    build_method_comparison(adj_inv_pen, "Inverse Pen. (pop. ratio)"),
+    build_method_comparison(adj_sel_inc, "Sel. Rate (Net Income)*"),
+    build_method_comparison(adj_sel_age, "Sel. Rate (Mean Age)*"),
+    build_method_comparison(adj_sel_u18, "Sel. Rate (% <18)*"),
+    build_method_comparison(adj_sel_o65, "Sel. Rate (% >65)*"),
+    build_method_comparison(adj_sel_spa, "Sel. Rate (% Native)*"),
+    build_method_comparison(adj_sel_gin, "Sel. Rate (Gini)*")
   )
   
-  # Calculate standard deviation of Raking Ratio residuals as reference SD
+  # Reference SD: residuals of the unadjusted MPD. (Raking residuals, used before,
+  # are ~0 once margins are compared per day, because raking meets them exactly.)
   adjusted_reference_sd <- flow_comparison |>
-    dplyr::filter(method_label == "Raking Ratio") |>
-    dplyr::mutate(residual = flow_adj - flow_bench) |>
+    dplyr::distinct(day, origin, flow_mpd, flow_bench) |>
+    dplyr::mutate(residual = flow_mpd - flow_bench) |>
     dplyr::pull(residual) |>
     stats::sd(na.rm = TRUE)
     
@@ -613,7 +612,7 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
   }
 
   raw_reference <- flow_comparison |>
-    dplyr::select(origin, destination, flow_mpd, flow_bench) |>
+    dplyr::select(day, origin, destination, flow_mpd, flow_bench) |>
     dplyr::distinct() |>
     dplyr::transmute(
       method_label = "Unadjusted (Raw MPD)",
@@ -637,7 +636,7 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
       )
     )
 
-  method_levels <- c("Unadjusted (Raw MPD)", "Raking Ratio", "Inverse Penetration", "Sel. Rate (Net Income)", "Sel. Rate (Mean Age)", "Sel. Rate (% <18)", "Sel. Rate (% >65)", "Sel. Rate (% Native)", "Sel. Rate (Gini)", "Multilevel Model")
+  method_levels <- c("Unadjusted (Raw MPD)", "Raking Ratio*", "Inverse Pen. (pop. ratio)", "Sel. Rate (Net Income)*", "Sel. Rate (Mean Age)*", "Sel. Rate (% <18)*", "Sel. Rate (% >65)*", "Sel. Rate (% Native)*", "Sel. Rate (Gini)*")
   band_levels <- c("Less than 2.0 SD", "2.0 to 3.0 SD", "3.0 to 4.0 SD", "Greater than 4.0 SD")
 
   heatmap_data <- residual_data |>
@@ -691,7 +690,8 @@ plot_level3_stacked_bar <- function(mpd_combined, target_adj_raking_combined, ta
       x = NULL,
       y = "Share of Municipalities",
       title = "Origin-Marginal Residuals by SD Band",
-      subtitle = "Percentage of municipalities falling into each error magnitude category"
+      subtitle = "Share of municipality-days in each error band (SD of unadjusted residuals)",
+      caption = "* calibrated on the same origin benchmark (in-sample); raking meets it by construction"
     ) +
     ggplot2::theme_minimal(base_size = 20) +
     ggplot2::theme(
