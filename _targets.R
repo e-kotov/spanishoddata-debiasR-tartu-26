@@ -7,11 +7,10 @@ options(timeout = 600)
 # targets::tar_visnetwork()
 # targets::tar_make()
 
-# The adjustment code relies on debiasR at PR #105 (main 6fa2709 + PR, 670b063):
-# explicit observation_model / target_scale arguments and honest raking flags.
+# Results were produced with debiasR 1ca3f6b9, the version locked in renv.lock.
 debiasr_sha <- utils::packageDescription("debiasR")$RemoteSha
-if (!identical(debiasr_sha, "670b06353323f4dfdeb8672f627e26c143873175")) {
-  stop("This pipeline needs debiasR 670b063 (de-bias/debiasR PR #105); found ", debiasr_sha)
+if (!identical(debiasr_sha, "1ca3f6b9c17b66e820ec9d8e306c1a388ba12d64")) {
+  stop("This pipeline was checked with debiasR 1ca3f6b9 (see renv.lock); found ", debiasr_sha)
 }
 
 # Source all custom functions
@@ -24,7 +23,6 @@ tar_option_set(
     "ineAtlas",
     "ineapir",
     "debiasR",
-    "mapSpain",
     "dplyr",
     "dbplyr",
     "sf",
@@ -190,8 +188,6 @@ list(
         model_family = "poisson",
         model_engine = "frequentist",
         random_intercept = "none",
-        observation_model = "reduced_form",
-        target_scale = "mpd_counterfactual",
         prediction_scope = "observed"
       )
     ),
@@ -511,7 +507,8 @@ list(
     plot_pop_vs_coverage_score(target_pop_coverage_combined)
   ),
 
-  # Maps of population-coverage-bias outliers (|peak b_i| > 0.3) — disabled
+  # Maps of population-coverage-bias outliers (|peak b_i| > 0.3) — disabled; they need
+  # mapSpain, which is not in renv.lock
   # tar_target(
   #   target_outlier_map_weekday_plot,
   #   plot_outlier_map(target_pop_coverage_combined, target_zones_raw, day_type = "Weekday")
